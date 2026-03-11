@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حجز صالون عباس | قرية العقدة ✂️</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        :root { --gold: #d4af37; --red: #8b0000; --dark: #0a0a0a; }
+        body { background: radial-gradient(circle, #1a1a1a, #000); color: white; font-family: 'Cairo', sans-serif; text-align: center; margin: 0; padding: 20px; overflow-x: hidden; }
+        .container { max-width: 450px; margin: auto; background: #1a1a1a; padding: 25px; border-radius: 25px; border: 1px solid var(--gold); box-shadow: 0 0 20px rgba(212,175,55,0.1); }
+        h1 { color: var(--gold); margin: 10px 0; font-size: 1.8rem; }
+        .location { font-size: 0.9rem; color: #888; margin-bottom: 20px; }
+        input { width: 100%; padding: 15px; margin: 10px 0; border-radius: 12px; border: 1px solid #444; background: #222; color: white; text-align: center; box-sizing: border-box; font-size: 1rem; }
+        .btn { width: 100%; padding: 15px; border-radius: 50px; border: none; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; font-size: 1.1rem; }
+        .btn-reserve { background: linear-gradient(45deg, var(--gold), #f9d976); color: black; }
+        .btn-reserve:hover { transform: scale(1.02); box-shadow: 0 0 15px var(--gold); }
+        
+        #ticket-hd { display: none; background: #1e1e1e; padding: 30px; border-radius: 20px; margin-top: 25px; border: 3px solid var(--gold); position: relative; }
+        .num-circle { font-size: 6rem; font-weight: 900; color: #2ecc71; margin: 10px 0; text-shadow: 0 0 10px rgba(46, 204, 113, 0.3); }
+        .btn-wa { background: #25d366; color: white; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; border-radius: 10px; margin-top: 15px; font-weight: bold; }
+        .admin-link { font-size: 0.7rem; color: #222; cursor: pointer; margin-top: 40px; display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <i class="fas fa-scissors fa-3x" style="color: var(--gold); margin-top: 10px;"></i>
+        <h1>صالون عباس الحلاق</h1>
+        <div class="location"><i class="fas fa-map-marker-alt"></i> قرية العقدة - منيا القمح</div>
+
+        <div id="booking-form">
+            <p style="font-size: 1.1rem;">🌙 احجز دورك الآن لحلاقة العيد</p>
+            <input type="text" id="userName" placeholder="اكتب اسمك بالكامل">
+            <button class="btn btn-reserve" onclick="takeTurn()">اضغط هنا للحجز</button>
+        </div>
+
+        <div id="ticket-hd">
+            <p style="color: #777; font-size: 0.8rem; letter-spacing: 2px;">بطاقة حجز صالون عباس</p>
+            <h2 id="res-name" style="color: var(--gold); margin: 5px 0;"></h2>
+            <div class="num-circle" id="res-num">..</div>
+            <p style="margin: 5px 0;">المكان: قرية العقدة</p>
+            <button class="btn" style="background:#3498db; color:white;" onclick="downloadTicket()">تحميل الكارت صورة HD</button>
+            <a id="wa-link" href="#" target="_blank" class="btn-wa">
+                <i class="fab fa-whatsapp"></i> إرسال الرقم لعباس
+            </a>
+        </div>
+
+        <span class="admin-link" onclick="adminLogin()">نظام الإدارة</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // إعدادات Firebase الخاصة بمشروعك (تمت إضافة DatabaseURL)
+        const firebaseConfig = {
+            apiKey: "AIzaSyDqS_mr9DLPGM7x7E7VsZzjPEhZs-6azTc",
+            authDomain: "abbas-salon.firebaseapp.com",
+            databaseURL: "https://abbas-salon-default-rtdb.firebaseio.com",
+            projectId: "abbas-salon",
+            storageBucket: "abbas-salon.firebasestorage.app",
+            messagingSenderId: "438438498979",
+            appId: "1:438438498979:web:f59f434deb36cf01972516"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // فحص لو الشخص حاجز قبل كدة
+        window.onload = () => {
+            const savedName = localStorage.getItem('abbas_user');
+            const savedNum = localStorage.getItem('abbas_num');
+            if(savedName && savedNum) {
+                showTicket(savedName, savedNum);
+            }
+        };
+
+        window.takeTurn = async function() {
+            const nameInput = document.getElementById('userName');
+            const name = nameInput.value.trim();
+            
+            if(!name) {
+                alert("يا بطل، لازم تكتب اسمك الأول!");
+                return;
+            }
+
+            const counterRef = ref(db, 'currentCounter');
+            
+            try {
+                // عملية تضمن ترتيب الأرقام بدقة (Transaction)
+                const result = await runTransaction(counterRef, (currentValue) => {
+                    return (currentValue || 10) + 1;
+                });
+
+                if (result.committed) {
+                    const newNum = result.snapshot.val();
+                    localStorage.setItem('abbas_user', name);
+                    localStorage.setItem('abbas_num', newNum);
+                    showTicket(name, newNum);
+                }
+            } catch (error) {
+                console.error(error);
+                alert("حصل مشكلة في الاتصال، تأكد من إنك عملت Publish للـ Rules في Firebase");
+            }
+        };
+
+        function showTicket(name, num) {
+            document.getElementById('booking-form').style.display = 'none';
+            document.getElementById('ticket-hd').style.display = 'block';
+            document.getElementById('res-name').innerText = name;
+            document.getElementById('res-num').innerText = num;
+            
+            const msg = `يا أسطى عباس، أنا ${name}.. حجزت دور للعيد ورقمي هو (${num}). صالون عباس - العقدة ✂️`;
+            document.getElementById('wa-link').href = `https://wa.me/201021598266?text=${encodeURIComponent(msg)}`;
+        }
+
+        window.downloadTicket = function() {
+            const ticket = document.getElementById('ticket-hd');
+            html2canvas(ticket, { 
+                backgroundColor: '#1e1e1e',
+                scale: 2 
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `حجز-صالون-عباس-${document.getElementById('res-num').innerText}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        };
+
+        window.adminLogin = function() {
+            const p = prompt("كلمة سر الإدارة:");
+            if(p === "abbas2026") {
+                if(confirm("هل تريد تصفير الأرقام والبدء من جديد؟")) {
+                    set(ref(db, 'currentCounter'), 10);
+                    localStorage.clear();
+                    alert("تم تصفير النظام بنجاح.");
+                    location.reload();
+                }
+            } else {
+                alert("كلمة السر خطأ يا معلم!");
+            }
+        };
+    </script>
+</body>
+</html>
